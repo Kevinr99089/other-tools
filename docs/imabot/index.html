@@ -20,6 +20,19 @@ h1{font-size:2rem;line-height:1.1;margin:8px 0 6px;font-weight:800;letter-spacin
 .verdict.v-bad{--c:var(--ba)}
 .stamp{display:inline-block;color:var(--c);border:3px solid var(--c);border-radius:8px;padding:6px 16px;font-weight:800;font-size:1.3rem;text-transform:uppercase;letter-spacing:.05em;transform:rotate(-3deg);box-shadow:inset 0 0 0 3px var(--card),inset 0 0 0 5px var(--c);margin:4px 0 6px 4px}
 .vd{margin:0;max-width:60ch}
+.face{display:block;width:168px;height:140px;margin:-4px 0 0}
+.verdict.v-syn{--c:var(--in)}
+.reasons{width:100%;margin:4px 0 0}
+.reasons h2{font-size:1rem;margin:0 0 8px}
+.reasons ol{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.reasons button{width:100%;text-align:left;display:grid;grid-template-columns:1fr auto;gap:2px 10px;font-weight:650;background:var(--bg);padding:10px 12px}
+.reasons small{grid-column:1/-1;font-weight:400;color:var(--mu);font-size:.88rem;word-break:break-word}
+.reasons .plus{color:var(--c)}
+.blind{background:var(--card);border:1px solid var(--ln);border-radius:14px;padding:16px 18px;margin-top:26px}
+.blind h2{font-size:1.05rem;margin:0 0 6px}
+.blind p{margin:0 0 8px}
+.blind ul{margin:0;padding-left:20px}
+.blind li{margin:4px 0}
 .score{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
 .pct{font-size:2.4rem;font-weight:800;line-height:1;color:var(--c)}
 .counts{color:var(--mu);font-size:.95rem}
@@ -54,9 +67,11 @@ footer{margin-top:28px;color:var(--mu);font-size:.85rem}
 <p class="sub">Contrôle technique de ton navigateur. Comme chez le garagiste, mais sans la facture surprise.</p>
 
 <section class="verdict" id="verdict" aria-live="polite">
+<svg class="face" id="face" viewBox="0 0 168 140" aria-hidden="true"></svg>
 <span class="stamp" id="stamp">Analyse…</span>
 <div class="score"><span class="pct" id="pct">–</span><span class="counts" id="counts"></span></div>
 <p class="vd" id="vd"></p>
+<div class="reasons" id="reasons" hidden><h2>Un site tiquerait surtout à cause de :</h2><ol id="why"></ol></div>
 </section>
 
 <div class="actions">
@@ -73,20 +88,88 @@ footer{margin-top:28px;color:var(--mu);font-size:.85rem}
 
 <div id="list"></div>
 
-<footer>Tout se passe dans ton navigateur. Seul le bouton « Vérifier mon IP » appelle un service externe (ipwho.is). Pour un résultat fiable, ouvre ce fichier directement dans ton vrai navigateur, pas dans l’aperçu d’une appli.</footer>
+<section class="blind">
+<h2>Ce que cette page ne voit pas</h2>
+<p>Pas de moustache ici ne veut pas dire que tous les sites te laisseront entrer. Ils regardent aussi :</p>
+<ul>
+<li>la façon dont ton navigateur ouvre la connexion et range ses en-têtes, visible seulement côté serveur ;</li>
+<li>la réputation de ton adresse IP ;</li>
+<li>ton historique chez eux : cookies, compte, visites précédentes ;</li>
+<li>ta façon de bouger et de taper sur la durée.</li>
+</ul>
+</section>
+
+<footer>Les points de moustache sont une estimation maison : les anti-bots gardent leur barème pour eux. Tout se passe dans ton navigateur. Seul le bouton « Vérifier mon IP » appelle un service externe (ipwho.is). Pour un résultat fiable, ouvre ce fichier directement dans ton vrai navigateur, pas dans l’aperçu d’une appli.</footer>
 </main>
 
 <script>
 const UA=navigator.userAgent;
 const MOBILE_UA=/Android|iPhone|iPad|iPod|Mobile/i.test(UA);
 const CATS=["Automatisation","Cohérence","Matériel","Vie privée","Réseau","Comportement"];
-const LABEL={ok:"OK",warn:"Louche",bad:"Bot-like",info:"Info"};
+const LABEL={ok:"OK",warn:"Louche",bad:"Grillé",info:"Info"};
 const HOST=/amazon|aws|google|microsoft|azure|digitalocean|ovh|hetzner|linode|akamai|vultr|oracle|contabo|scaleway|m247|datacamp|leaseweb|choopa|cloudflare|nord|proton|mullvad|surfshark|cyberghost|private internet|expressvpn|vpn|proxy|hosting|server|cloud|datacenter|data center/i;
 const BEH_NAME="Interactions humaines";
 const BEH_WAIT=20000;
 const BOT_UA=/HeadlessChrome|PhantomJS|Puppeteer|Playwright|Selenium|python-requests|curl\/|wget|bot\b|crawler|spider|\b[a-z]+-agent\/|claude-(user|web)|chatgpt-(user|agent)|perplexity-user|mistralai-user|meta-external|cohere-ai|gemini-deep-research/i;
 const DECLARED=BOT_UA.test(UA.replace(/cubot/gi,""));
 const B={move:0,touch:0,scroll:0,click:0,key:0,fake:0};
+const W={
+"Drapeau navigator.webdriver":[0,100],
+"Traces d’outils d’automatisation":[0,80],
+"User-Agent":[0,80],
+"Fonctions du navigateur trafiquées":[0,60],
+"Fonctions clés du navigateur":[0,60],
+"Propriétés de navigator redéfinies":[0,60],
+"Cohérence des permissions":[0,35],
+"Langues du navigateur":[10,50],
+"Modules intégrés (plugins)":[15,0],
+"Objet window.chrome":[20,0],
+"Système annoncé vs plateforme réelle":[0,60],
+"Client Hints (userAgentData)":[25,50],
+"Version annoncée vs fonctions disponibles":[10,50],
+"Navigateur intégré à une appli":[15,0],
+"Tactile vs type d’appareil":[20,0],
+"Type de pointeur":[20,0],
+"Fuseau horaire vs langue":[8,0],
+"Fuseau horaire : deux méthodes de calcul":[0,50],
+"Langue du navigateur vs régionale (Intl)":[10,0],
+"Page principale vs cadre intégré (iframe)":[0,60],
+"Page principale vs tâche de fond (worker)":[0,50],
+"Moteur JavaScript vs navigateur annoncé":[0,60],
+"Éditeur du navigateur (vendor)":[25,0],
+"Lecteur PDF intégré":[10,0],
+"Écran et fenêtre":[20,60],
+"Carte graphique (WebGL)":[20,50],
+"Puce graphique vs appareil annoncé":[20,50],
+"Processeur et mémoire":[10,0],
+"Voix de synthèse vocale":[5,0],
+"Micros, caméras, haut-parleurs":[5,0],
+"Polices installées":[10,0],
+"Empreinte audio":[15,0],
+"Empreinte canvas":[20,0],
+"Cookies":[0,30],
+"Stockage local":[15,0],
+"Espace de stockage accordé":[10,0],
+"Adresse IP et fournisseur":[25,50],
+"Interactions humaines":[10,60]
+};
+const weight=i=>i.s==="warn"?(W[i.name]||[10])[0]:i.s==="bad"?(W[i.name]||[0,40])[1]:0;
+const FEATURES=[
+["Array.findLast",()=>[].findLast,97,104,15.4],
+["structuredClone",()=>window.structuredClone,98,94,15.4],
+["Array.toSorted",()=>[].toSorted,110,115,16],
+["Object.groupBy",()=>Object.groupBy,117,119,17.4],
+["Promise.withResolvers",()=>Promise.withResolvers,119,121,17.4],
+["Array.fromAsync",()=>Array.fromAsync,121,115,16.4],
+["Set.union",()=>Set.prototype.union,122,127,17],
+["Promise.try",()=>Promise.try,128,134,18.2],
+["Intl.DurationFormat",()=>Intl.DurationFormat,129,136,16.4],
+["Float16Array",()=>window.Float16Array,135,129,18.2],
+["RegExp.escape",()=>RegExp.escape,136,134,18.2],
+["Uint8Array.fromBase64",()=>Uint8Array.fromBase64,140,133,18.2],
+["Map.getOrInsert",()=>Map.prototype.getOrInsert,145,144,26.2],
+["Math.sumPrecise",()=>Math.sumPrecise,147,137,26.2]
+];
 let items=[],ipItem=null,filter="all",timer=null;
 
 const nativeFn=f=>typeof f==="function"&&/\[native code\]/.test(Function.prototype.toString.call(f));
@@ -139,6 +222,30 @@ function beh(){
   return{cat:"Comportement",name:BEH_NAME,s,v,why:"<b>Pourquoi ça compte :</b> les anti-bots regardent si quelqu’un touche, bouge ou scrolle avant d’agir. Zéro interaction, c’est un comportement de script. Les événements « non fiables » (générés par du code) sont un très mauvais signe. <b>Piste :</b> compteur en direct, touche l’écran, scrolle, tape un truc, et ça passe au vert. Tu as 20 secondes avant que le videur s’impatiente."};
 }
 
+function claimed(){
+  if(/CriOS|FxiOS|EdgiOS/.test(UA))return null;
+  let m=UA.match(/Chrome\/(\d+)/);
+  if(m)return{n:"Chrome",v:+m[1],k:2};
+  m=UA.match(/Firefox\/(\d+)/);
+  if(m)return{n:"Firefox",v:+m[1],k:3};
+  m=UA.match(/Version\/(\d+(?:\.\d+)?).*Safari\//);
+  if(m&&!/Android/.test(UA))return{n:"Safari",v:+m[1],k:4};
+  return null;
+}
+
+function gpuMatch(r){
+  const mob=/Adreno|Mali|PowerVR|Xclipse|Immortalis/i.test(r),d3d=/Direct3D|D3D11/i.test(r),apple=/Apple/i.test(r);
+  const pc=d3d||/GeForce|Radeon|UHD Graphics|Iris/i.test(r);
+  if(/SwiftShader|llvmpipe|softpipe|Microsoft Basic Render/i.test(r))return["info","rendu logiciel, déjà noté dans « Carte graphique »"];
+  if(/Android Emulator|VMware|VirtualBox|Parallels|virgl|SVGA3D/i.test(r))return["warn","émulateur ou machine virtuelle"];
+  if(/Windows/.test(UA)&&((mob&&!d3d)||apple))return["bad","un PC Windows avec une puce qui n’en vient pas"];
+  if(/Macintosh/.test(UA)&&(mob||d3d))return["bad","un Mac avec une puce qui n’en vient pas"];
+  if(/iPhone|iPad/.test(UA)&&(mob||pc))return["bad","un appareil Apple avec une puce d’une autre marque"];
+  if(/Android/.test(UA)&&(pc||apple))return["bad","un appareil Android avec une puce d’ordinateur"];
+  if(/X11; Linux/.test(UA)&&mob)return["warn","un ordinateur Linux avec une puce de téléphone"];
+  return["ok","rien de contradictoire"];
+}
+
 const getter=(o,p)=>{const d=Object.getOwnPropertyDescriptor(o,p);return d&&d.get};
 
 function tzOffsetIntl(tz){
@@ -179,9 +286,9 @@ async function audioPrint(){
 function workerInfo(){
   return new Promise(r=>{
     try{
-      const src="postMessage({ua:navigator.userAgent,hc:navigator.hardwareConcurrency,lang:navigator.language,plat:navigator.platform})";
+      const src="let r=null;try{const g=new OffscreenCanvas(1,1).getContext('webgl');r=g.getParameter(g.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL)}catch(e){}postMessage({ua:navigator.userAgent,hc:navigator.hardwareConcurrency,lang:navigator.language,plat:navigator.platform,tz:Intl.DateTimeFormat().resolvedOptions().timeZone||'inconnu',gpu:r})";
       const w=new Worker(URL.createObjectURL(new Blob([src],{type:"text/javascript"})));
-      const t=setTimeout(()=>{w.terminate();r(null)},1500);
+      const t=setTimeout(()=>{w.terminate();r(null)},3000);
       w.onmessage=e=>{clearTimeout(t);w.terminate();r(e.data)};
       w.onerror=()=>{clearTimeout(t);r(null)};
     }catch(e){r(null)}
@@ -189,6 +296,7 @@ function workerInfo(){
 }
 
 async function run(){
+  for(let i=0;i<20&&(!window.outerWidth||!window.innerWidth);i++)await new Promise(r=>setTimeout(r,50));
   items=[];
   const tz=(Intl.DateTimeFormat().resolvedOptions().timeZone)||"inconnu";
   const lang=navigator.language||"";
@@ -206,7 +314,7 @@ async function run(){
   add("Automatisation","Traces d’outils d’automatisation",found.length?"bad":"ok",found.length?found.join(", "):"aucune trace","<b>Pourquoi ça compte :</b> les outils d’automatisation laissent des variables globales bien connues (cdc_, __playwright, callPhantom…). <b>Piste :</b> s’il y en a, c’est un outil ou une extension qui pilote la page, à désinstaller ou désactiver.");
 
   const uaBad=!UA||DECLARED;
-  add("Automatisation","User-Agent",uaBad?"bad":"ok",UA||"vide","<b>Pourquoi ça compte :</b> un User-Agent vide ou contenant « Headless », « bot », le nom d’un outil de scraping ou celui d’un agent IA (Claude, ChatGPT, Perplexity…) est refusé direct par pas mal de sites. Un robot qui se présente comme tel fait tomber la note à 0 %. À l’inverse, un agent IA qui cache son nom passera ce contrôle. <b>Piste :</b> si tu as un module qui change ton User-Agent, vérifie qu’il n’a pas mis n’importe quoi.");
+  add("Automatisation","User-Agent",uaBad?"bad":"ok",UA||"vide","<b>Pourquoi ça compte :</b> un User-Agent vide ou contenant « Headless », « bot », le nom d’un outil de scraping ou celui d’un agent IA (Claude, ChatGPT, Perplexity…) est refusé direct par pas mal de sites. Un robot qui se présente comme tel reçoit d’office l’énorme moustache synthétique. À l’inverse, un agent IA qui cache son nom passera ce contrôle. <b>Piste :</b> si tu as un module qui change ton User-Agent, vérifie qu’il n’a pas mis n’importe quoi.");
 
   const own=Object.getOwnPropertyDescriptor(navigator,"webdriver");
   const proto=Object.getOwnPropertyDescriptor(Navigator.prototype,"webdriver");
@@ -238,9 +346,33 @@ async function run(){
 
   if(navigator.userAgentData){
     const brands=(navigator.userAgentData.brands||[]).map(b=>b.brand+" "+b.version).join(", ");
-    const mm=navigator.userAgentData.mobile!==MOBILE_UA;
-    add("Cohérence","Client Hints (userAgentData)",mm?"bad":"ok",(navigator.userAgentData.mobile?"mobile":"bureau")+" · "+brands,"<b>Pourquoi ça compte :</b> deuxième source d’identité du navigateur, qui doit dire la même chose que le User-Agent. Une contradiction mobile/bureau trahit une falsification. <b>Piste :</b> si tu as forcé un autre User-Agent, remets l’original.");
+    const pf=navigator.userAgentData.platform||"";
+    const osRe={Windows:/Windows/,macOS:/Macintosh/,Android:/Android/,Linux:/Linux/,"Chrome OS":/CrOS/,"Chromium OS":/CrOS/}[pf];
+    const cv=(navigator.userAgentData.brands||[]).find(b=>b.brand==="Chromium"),uv=UA.match(/Chrome\/(\d+)/);
+    const mm=[];
+    if(navigator.userAgentData.mobile!==MOBILE_UA)mm.push("mobile ou bureau");
+    if(osRe&&!osRe.test(UA))mm.push("système");
+    if(cv&&uv&&cv.version.split(".")[0]!==uv[1])mm.push("version");
+    add("Cohérence","Client Hints (userAgentData)",mm.length?"bad":"ok",(mm.length?"contradiction : "+mm.join(", ")+" · ":"")+(navigator.userAgentData.mobile?"mobile":"bureau")+(pf?" · "+pf:"")+" · "+brands,"<b>Pourquoi ça compte :</b> deuxième source d’identité du navigateur, qui doit dire la même chose que le User-Agent : même type d’appareil, même système, même version. Une contradiction trahit une falsification. <b>Piste :</b> si tu as forcé un autre User-Agent, remets l’original.");
+  }else if(window.isSecureContext&&/Chrome\/(9\d|\d{3})/.test(UA)&&!/; wv\)|CriOS/.test(UA)){
+    add("Cohérence","Client Hints (userAgentData)","warn","absents alors que l’UA dit Chrome","<b>Pourquoi ça compte :</b> Chrome fournit cette carte d’identité depuis la version 90. Si elle manque, c’est un autre navigateur qui se fait passer pour Chrome, ou une extension qui la cache. <b>Piste :</b> regarde du côté des extensions qui changent l’User-Agent.");
   }
+
+  const cl=claimed();
+  if(cl){
+    const miss=[],early=[];
+    FEATURES.forEach(f=>{
+      let has=false;
+      try{has=typeof f[1]()==="function"}catch(e){}
+      if(cl.v>=f[cl.k]&&!has)miss.push(f[0]);
+      if(cl.v<f[cl.k]&&has)early.push(f[0]);
+    });
+    const n=miss.length+early.length;
+    add("Cohérence","Version annoncée vs fonctions disponibles",n>1?"bad":n?"warn":"ok",cl.n+" "+cl.v+" annoncé · "+(n?[miss.length?"manque "+miss.join(", "):"",early.length?"trop récent : "+early.join(", "):""].filter(Boolean).join(" · "):FEATURES.length+" fonctions vérifiées, tout colle"),"<b>Pourquoi ça compte :</b> chaque version d’un navigateur apporte des fonctions précises. Si la tienne annonce un numéro mais sait en faire plus, ou moins, que prévu, le numéro est faux. <b>Piste :</b> mets ton navigateur à jour et coupe tout module qui change l’User-Agent.");
+  }
+
+  const app=/; wv\)|FBAN|FBAV|FB_IAB|Instagram|Snapchat|BytedanceWebview|musical_ly|TikTok|LinkedInApp|Pinterest\/|GSA\//.test(UA)||(/iPhone|iPad/.test(UA)&&/AppleWebKit/.test(UA)&&!/Safari\//.test(UA));
+  add("Cohérence","Navigateur intégré à une appli",app?"warn":"ok",app?"oui, page ouverte dans une appli":"non détecté","<b>Pourquoi ça compte :</b> quand tu ouvres un lien depuis une appli, c’est parfois un mini-navigateur qui s’en charge. Il est plus limité que le vrai, et certains sites (Google pour la connexion, par exemple) le refusent. <b>Piste :</b> choisis « Ouvrir dans le navigateur » dans le menu.");
 
   let tS="ok",tV=touch+" point(s) tactile(s)",tW="<b>Pourquoi ça compte :</b> un téléphone annoncé sans écran tactile, ou un « ordinateur » avec un petit écran tactile, ça ressemble à un émulateur. <b>Piste :</b> RAS.";
   if(MOBILE_UA&&touch===0){tS="warn";tV+=" alors que l’UA dit mobile";tW="<b>Pourquoi ça compte :</b> un mobile sans tactile ressemble à un émulateur. <b>Piste :</b> désactive l’émulation mobile des outils de développement.";}
@@ -261,6 +393,8 @@ async function run(){
   }else{
     const soft=/SwiftShader|llvmpipe|softpipe|Mesa OffScreen|Microsoft Basic Render/i.test(g.r+" "+g.v);
     add("Matériel","Carte graphique (WebGL)",soft?"bad":"ok",g.r+" ("+g.v+")","<b>Pourquoi ça compte :</b> SwiftShader ou llvmpipe, c’est du rendu logiciel, la signature des navigateurs sans écran sur serveur. <b>Piste :</b> si c’est ton cas, active l’accélération matérielle ou mets à jour tes pilotes graphiques.");
+    const gm=gpuMatch(g.r+" "+g.v);
+    add("Matériel","Puce graphique vs appareil annoncé",gm[0],gm[1],"<b>Pourquoi ça compte :</b> chaque famille d’appareils a ses puces. Un « PC Windows » avec une puce de téléphone, ou un « Android » avec une GeForce, c’est un déguisement. <b>Piste :</b> désactive « Site pour ordinateur » ou le module qui change ton User-Agent. Dans un émulateur ou une machine virtuelle, c’est normal, mais ça se voit.");
   }
 
   const hc=navigator.hardwareConcurrency;
@@ -335,6 +469,8 @@ async function run(){
     if(wk.hc!==navigator.hardwareConcurrency)diff.push("cœurs");
     if(wk.lang!==navigator.language)diff.push("langue");
     if(wk.plat!==navigator.platform)diff.push("plateforme");
+    if(wk.tz!==tz)diff.push("fuseau horaire");
+    if(wk.gpu&&g&&wk.gpu!==g.r)diff.push("carte graphique");
     add("Cohérence","Page principale vs tâche de fond (worker)",diff.length?"bad":"ok",diff.length?"incohérences : "+diff.join(", "):"identiques","<b>Pourquoi ça compte :</b> même astuce que l’iframe, avec un autre canal : les faux profils oublient souvent de modifier les tâches de fond du navigateur. <b>Piste :</b> RAS si ça passe.");
   }else{
     add("Cohérence","Page principale vs tâche de fond (worker)","info","test impossible (fichier local ou blocage)","<b>Pourquoi ça compte :</b> certains navigateurs refusent les workers depuis un fichier ouvert en local. <b>Piste :</b> rien à faire.");
@@ -415,7 +551,7 @@ function render(){
   const pass=i=>filter==="all"||(filter==="issues"&&(i.s==="bad"||i.s==="warn"))||(filter==="ok"&&(i.s==="ok"||i.s==="info"));
   const src=all();
   CATS.forEach(cat=>{
-    const g=src.filter(i=>i.cat===cat&&pass(i)).sort((a,b)=>rank[a.s]-rank[b.s]);
+    const g=src.filter(i=>i.cat===cat&&pass(i)).sort((a,b)=>weight(b)-weight(a)||rank[a.s]-rank[b.s]);
     if(!g.length)return;
     list.appendChild(el("h3","",cat));
     g.forEach(i=>{
@@ -424,7 +560,7 @@ function render(){
       if(open.has(i.name))d.open=true;
       const sm=el("summary");
       sm.appendChild(el("span","nm",i.name));
-      sm.appendChild(el("span","tag",LABEL[i.s]));
+      sm.appendChild(el("span","tag",LABEL[i.s]+(weight(i)?" +"+weight(i):"")));
       sm.appendChild(el("span","vl",i.v));
       d.appendChild(sm);
       const w=el("p","why");
@@ -436,38 +572,79 @@ function render(){
   summary();
 }
 
-function summary(){
+const STACHE="M80 82C70 72 56 75 49 84C44 90 37 89 34 84C36 99 53 102 65 96C73 92 77 90 80 87C83 90 87 92 95 96C107 102 124 99 126 84C123 89 116 90 111 84C104 75 90 72 80 82Z";
+const HEAD='<circle cx="80" cy="66" r="50" fill="#FFC93C"/>';
+const EYES='<circle cx="62" cy="56" r="5.5" fill="#15130f"/><circle cx="98" cy="56" r="5.5" fill="#15130f"/>';
+const FACES=[
+HEAD+EYES+'<path d="M58 82Q80 102 102 82" fill="none" stroke="#15130f" stroke-width="6" stroke-linecap="round"/>',
+HEAD+'<path d="M55 57h13" stroke="#15130f" stroke-width="5" stroke-linecap="round"/><circle cx="98" cy="56" r="5.5" fill="#15130f"/><path d="'+STACHE+'" fill="#6b3f1d" transform="translate(22 24) scale(.72)"/><g stroke="#c23a2b" stroke-width="4" stroke-linecap="round"><path d="M112 76l9-6M115 85h11M112 94l9 6"/></g>',
+HEAD+EYES+'<path d="M68 104h24" stroke="#15130f" stroke-width="5" stroke-linecap="round"/><g transform="rotate(24 48 86)"><path d="'+STACHE+'" fill="#6b3f1d"/><rect x="31" y="78" width="26" height="11" rx="2" fill="#fbf8f1" stroke="#15130f" stroke-width="1.5" transform="rotate(-38 44 84)"/></g>',
+'<g transform="translate(14 -8) scale(.82)">'+HEAD+EYES+'<circle cx="80" cy="90" r="8" fill="#15130f"/></g><path d="M26 96h108c0 26-22 40-54 40s-54-14-54-40z" fill="#3d4fb8"/><ellipse cx="80" cy="97" rx="54" ry="11" fill="#e2562f"/><path d="'+STACHE+'" fill="#6b3f1d" transform="translate(29 53) scale(.64 .5)"/><g fill="#e2562f"><circle cx="20" cy="84" r="4"/><circle cx="142" cy="80" r="5"/><circle cx="150" cy="93" r="3"/></g>',
+HEAD+EYES+'<g transform="translate(-60 -65) scale(1.75)"><path d="'+STACHE+'" fill="#7a5cff" stroke="#15130f" stroke-width="1.4"/><path d="M53 86C59 80 67 80 73 85M107 86C101 80 93 80 87 85" fill="none" stroke="#d9d0ff" stroke-width="2.6" stroke-linecap="round"/></g><path d="M126 101v9" stroke="#15130f" stroke-width="2"/><rect x="104" y="109" width="54" height="22" rx="3" fill="#fbf8f1" stroke="#15130f" stroke-width="1.5"/><text x="131" y="118.5" text-anchor="middle" font-size="8" font-weight="700" fill="#15130f">100 %</text><text x="131" y="127" text-anchor="middle" font-size="8" font-weight="700" fill="#15130f">plastique</text>'
+];
+const LEVELS=[
+["v-ok","Pas de moustache","Aucun signal de bot. Ton entrejambe avait raison, Wallah. Vu d’ici, ton navigateur a l’air d’origine. Si un site te bloque quand même, commence par « Vérifier mon IP »."],
+["v-warn","Moustache qui gratte","Un petit quelque chose dépasse. Beaucoup de navigateurs normaux sont dans ce cas, mais un site très strict peut lever un sourcil."],
+["v-warn","Moustache mal collée","Ça se voit si on regarde de près. Un site méfiant peut te demander de prouver que tu n’es pas un robot."],
+["v-bad","Moustache tombée dans la soupe","Là, tout le restaurant a vu. Au moins une grosse contradiction, ou un paquet de petites. Attends-toi à des CAPTCHA, voire à des portes fermées."],
+["v-syn","Énorme moustache synthétique","Pas besoin d’enquête : ton navigateur annonce lui-même qu’il est un robot ou qu’il est piloté par un programme. Le videur apprécie l’honnêteté, mais ça reste non."]
+];
+let drawn=-1;
+
+function verdict(){
   const sc=all().filter(i=>i.s!=="info");
-  const bad=sc.filter(i=>i.s==="bad").length;
-  const warn=sc.filter(i=>i.s==="warn").length;
-  const ok=sc.filter(i=>i.s==="ok").length;
-  const pts=sc.reduce((a,i)=>a+(i.s==="ok"?1:i.s==="warn"?0.5:0),0);
+  const n=k=>sc.filter(i=>i.s===k).length;
   const declared=DECLARED||navigator.webdriver===true;
-  const pct=sc.length&&!declared?Math.round(pts/sc.length*100):0;
-  let cls,stamp,text;
-  if(declared){cls="v-bad";stamp="Robot assumé";text="Pas besoin d’enquête : ton navigateur annonce lui-même qu’il est un robot ou qu’il est piloté par un programme. Le videur apprécie l’honnêteté, mais ça reste non.";}
-  else if(bad===0&&warn===0){cls="v-ok";stamp="Humain certifié";text="Aucun signal de bot. Ton entrejambe avait raison, Wallah. Si un site te bloque quand même, c’est probablement ton IP ou ton réseau : clique sur « Vérifier mon IP ».";}
-  else if(bad===0&&warn<3){cls="v-ok";stamp="Humain";text="Tu passes. "+(warn===1?"Un détail sort":"Deux détails sortent")+" un peu de l’ordinaire, mais ça arrive à plein de vrais humains. C’est dans les cartes « Louche », par simple curiosité.";}
-  else if(bad===0){cls="v-warn";stamp="Humain, mais louche";text="Pas de preuve de robot, juste quelques détails qui font lever un sourcil au videur. Ouvre les cartes « Louche » pour voir lesquels.";}
-  else if(bad<3){cls="v-bad";stamp="Suspect";text="Ton navigateur porte une fausse moustache. Il y a "+bad+" truc(s) qui crient « bot » : ouvre les cartes rouges, la piste de correction est dedans.";}
-  else{cls="v-bad";stamp="Robot déguisé";text="Là, c’est un tableau de bord de clignotants. "+bad+" signaux de bot. Bip boup. Regarde les cartes rouges, il y a sûrement une extension, un VPN ou un mode bizarre derrière.";}
-  const v=document.getElementById("verdict");
-  v.className="verdict "+cls;
-  document.getElementById("stamp").textContent=stamp;
-  document.getElementById("pct").textContent=pct+" %";
-  document.getElementById("counts").textContent=ok+" OK · "+warn+" louche(s) · "+bad+" bot-like";
-  document.getElementById("vd").textContent=text;
+  const pts=declared?100:Math.min(99,sc.reduce((a,i)=>a+weight(i),0));
+  return{lvl:declared?4:pts>=60?3:pts>=30?2:pts>0?1:0,pts,ok:n("ok"),warn:n("warn"),bad:n("bad"),top:sc.filter(weight).sort((a,b)=>weight(b)-weight(a)).slice(0,3)};
+}
+
+function summary(){
+  const r=verdict(),L=LEVELS[r.lvl];
+  document.getElementById("verdict").className="verdict "+L[0];
+  document.getElementById("stamp").textContent=L[1];
+  document.getElementById("pct").textContent=r.pts+"/100";
+  document.getElementById("counts").textContent="de moustache · "+r.ok+" OK · "+r.warn+(r.warn>1?" louches · ":" louche · ")+r.bad+(r.bad>1?" grillés":" grillé");
+  document.getElementById("vd").textContent=L[2];
+  if(drawn!==r.lvl){drawn=r.lvl;document.getElementById("face").innerHTML=FACES[r.lvl]}
+  const ol=document.getElementById("why");
+  ol.innerHTML="";
+  document.getElementById("reasons").hidden=!r.top.length;
+  r.top.forEach(i=>{
+    const li=el("li"),b=el("button");
+    b.type="button";
+    b.appendChild(el("span","",i.name));
+    b.appendChild(el("span","plus","+"+weight(i)));
+    b.appendChild(el("small","",i.v));
+    b.addEventListener("click",()=>openCard(i.name));
+    li.appendChild(b);ol.appendChild(li);
+  });
+}
+
+function setFilter(f){
+  filter=f;
+  document.querySelectorAll("#chips button").forEach(x=>x.setAttribute("aria-pressed",String(x.dataset.f===f)));
+  render();
+}
+
+function openCard(name){
+  if(filter==="ok")setFilter("all");
+  const d=[...document.querySelectorAll("#list details")].find(x=>x.dataset.k===name);
+  if(!d)return;
+  d.open=true;
+  d.scrollIntoView({block:"center"});
+  d.querySelector("summary").focus({preventScroll:true});
 }
 
 function report(){
   const head="Rapport « Suis-je un bot ? » — "+new Date().toLocaleString("fr-FR")+"\nUser-Agent : "+UA+"\n";
-  return head+"\n"+all().map(i=>"["+LABEL[i.s]+"] "+i.name+" : "+i.v).join("\n");
+  const r=verdict();
+  return head+"Verdict : "+LEVELS[r.lvl][1]+" ("+r.pts+"/100)\n\n"+all().map(i=>"["+LABEL[i.s]+(weight(i)?" +"+weight(i):"")+"] "+i.name+" : "+i.v).join("\n");
 }
 
 async function checkIP(){
   const b=document.getElementById("ip");
   b.disabled=true;b.textContent="Vérification…";
-  const tz=(Intl.DateTimeFormat().resolvedOptions().timeZone)||"";
   try{
     const t0=performance.now();
     const r=await fetch("https://ipwho.is/",{cache:"no-store"});
@@ -477,13 +654,14 @@ async function checkIP(){
     const c=j.connection||{};
     const org=[c.isp,c.org].filter(Boolean).filter((x,i,a)=>a.indexOf(x)===i).join(" / ")||"fournisseur inconnu";
     const sus=HOST.test(org);
-    const abroad=!sus&&tz==="Europe/Paris"&&j.country_code&&j.country_code!=="FR";
+    const off=j.timezone?j.timezone.offset:null,here=-new Date().getTimezoneOffset()*60;
+    const abroad=!sus&&typeof off==="number"&&off!==here;
     let s="ok",why="<b>Pourquoi ça compte :</b> c’est le critère n°1. Les IP de datacenters, de VPN et de proxys ont une mauvaise réputation. Sur données mobiles, ton IP est aussi partagée avec plein d’autres abonnés : si l’un d’eux fait n’importe quoi, tout le monde trinque. <b>Piste :</b> ton IP a l’air d’un abonné normal, rien à signaler de ce côté.";
     if(sus){s="bad";why="<b>Pourquoi ça compte :</b> ton IP appartient à un hébergeur, un cloud ou un VPN, pas à un particulier. C’est la cause n°1 des « vous êtes un robot ». <b>Piste :</b> coupe le VPN ou le proxy, change de réseau (Wi‑Fi à la maison, 4G/5G), puis relance le test.";}
-    else if(abroad){s="warn";why="<b>Pourquoi ça compte :</b> ton fuseau est Paris mais ton IP est ailleurs, ce qui sent le VPN ou le proxy. <b>Piste :</b> coupe le VPN et réessaie.";}
+    else if(abroad){s="warn";why="<b>Pourquoi ça compte :</b> l’heure de ton appareil n’est pas celle de l’endroit où se trouve ton IP, ce qui sent le VPN ou le proxy. <b>Piste :</b> coupe le VPN et réessaie.";}
     ipItem={cat:"Réseau",name:"Adresse IP et fournisseur",s,v:j.ip+" · "+(j.country_code||"?")+" · "+org+" · réponse en "+ms+" ms (mesuré)",why};
   }catch(e){
-    ipItem={cat:"Réseau",name:"Adresse IP et fournisseur",s:"warn",v:"vérification impossible ("+e.message+")",why:"<b>Piste :</b> l’appel à ipwho.is a échoué (réseau coupé, bloqueur de pubs ou VPN trop strict). Réessaie plus tard."};
+    ipItem={cat:"Réseau",name:"Adresse IP et fournisseur",s:"info",v:"vérification impossible ("+e.message+")",why:"<b>Piste :</b> l’appel à ipwho.is a échoué (réseau coupé, bloqueur de pubs ou VPN trop strict). Réessaie plus tard."};
   }
   b.disabled=false;b.textContent="Revérifier mon IP";
   render();
@@ -524,9 +702,7 @@ document.getElementById("copy").addEventListener("click",async e=>{
 document.getElementById("chips").addEventListener("click",e=>{
   const b=e.target.closest("button");
   if(!b)return;
-  filter=b.dataset.f;
-  document.querySelectorAll("#chips button").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));
-  render();
+  setFilter(b.dataset.f);
 });
 
 setTimeout(sched,BEH_WAIT);
