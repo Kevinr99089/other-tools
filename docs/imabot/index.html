@@ -83,6 +83,9 @@ const CATS=["Automatisation","Cohérence","Matériel","Vie privée","Réseau","C
 const LABEL={ok:"OK",warn:"Louche",bad:"Bot-like",info:"Info"};
 const HOST=/amazon|aws|google|microsoft|azure|digitalocean|ovh|hetzner|linode|akamai|vultr|oracle|contabo|scaleway|m247|datacamp|leaseweb|choopa|cloudflare|nord|proton|mullvad|surfshark|cyberghost|private internet|expressvpn|vpn|proxy|hosting|server|cloud|datacenter|data center/i;
 const BEH_NAME="Interactions humaines";
+const BEH_WAIT=20000;
+const BOT_UA=/HeadlessChrome|PhantomJS|Puppeteer|Playwright|Selenium|python-requests|curl\/|wget|bot\b|crawler|spider|\b[a-z]+-agent\/|claude-(user|web)|chatgpt-(user|agent)|perplexity-user|mistralai-user|meta-external|cohere-ai|gemini-deep-research/i;
+const DECLARED=BOT_UA.test(UA.replace(/cubot/gi,""));
 const B={move:0,touch:0,scroll:0,click:0,key:0,fake:0};
 let items=[],ipItem=null,filter="all",timer=null;
 
@@ -129,10 +132,11 @@ function voices(){
 function beh(){
   const t=B.move+B.touch+B.scroll+B.click+B.key;
   let s="ok";
-  if(B.fake>0)s="bad";else if(t<5)s="warn";
+  if(B.fake>0)s="bad";else if(t<5)s=performance.now()<BEH_WAIT?"info":"warn";
   let v=B.move+" mouvements · "+B.touch+" touchers · "+B.scroll+" scrolls · "+B.click+" clics · "+B.key+" touches";
+  if(s==="info")v="en attente · "+v;
   if(B.fake)v+=" · "+B.fake+" événement(s) artificiel(s)";
-  return{cat:"Comportement",name:BEH_NAME,s,v,why:"<b>Pourquoi ça compte :</b> les anti-bots regardent si quelqu’un touche, bouge ou scrolle avant d’agir. Zéro interaction, c’est un comportement de script. Les événements « non fiables » (générés par du code) sont un très mauvais signe. <b>Piste :</b> compteur en direct, touche l’écran, scrolle, tape un truc, et ça passe au vert."};
+  return{cat:"Comportement",name:BEH_NAME,s,v,why:"<b>Pourquoi ça compte :</b> les anti-bots regardent si quelqu’un touche, bouge ou scrolle avant d’agir. Zéro interaction, c’est un comportement de script. Les événements « non fiables » (générés par du code) sont un très mauvais signe. <b>Piste :</b> compteur en direct, touche l’écran, scrolle, tape un truc, et ça passe au vert. Tu as 20 secondes avant que le videur s’impatiente."};
 }
 
 const getter=(o,p)=>{const d=Object.getOwnPropertyDescriptor(o,p);return d&&d.get};
@@ -201,8 +205,8 @@ async function run(){
   ["webdriver","selenium","driver"].forEach(a=>{if(document.documentElement.getAttribute(a)!==null)found.push("attribut "+a)});
   add("Automatisation","Traces d’outils d’automatisation",found.length?"bad":"ok",found.length?found.join(", "):"aucune trace","<b>Pourquoi ça compte :</b> les outils d’automatisation laissent des variables globales bien connues (cdc_, __playwright, callPhantom…). <b>Piste :</b> s’il y en a, c’est un outil ou une extension qui pilote la page, à désinstaller ou désactiver.");
 
-  const uaBad=!UA||/HeadlessChrome|PhantomJS|Puppeteer|Playwright|Selenium|python-requests|curl\/|wget|\bbot\b|crawler|spider/i.test(UA);
-  add("Automatisation","User-Agent",uaBad?"bad":"ok",UA||"vide","<b>Pourquoi ça compte :</b> un User-Agent vide ou contenant « Headless », « bot » ou le nom d’un outil de scraping est refusé direct par pas mal de sites. <b>Piste :</b> si tu as un module qui change ton User-Agent, vérifie qu’il n’a pas mis n’importe quoi.");
+  const uaBad=!UA||DECLARED;
+  add("Automatisation","User-Agent",uaBad?"bad":"ok",UA||"vide","<b>Pourquoi ça compte :</b> un User-Agent vide ou contenant « Headless », « bot », le nom d’un outil de scraping ou celui d’un agent IA (Claude, ChatGPT, Perplexity…) est refusé direct par pas mal de sites. Un robot qui se présente comme tel fait tomber la note à 0 %. À l’inverse, un agent IA qui cache son nom passera ce contrôle. <b>Piste :</b> si tu as un module qui change ton User-Agent, vérifie qu’il n’a pas mis n’importe quoi.");
 
   const own=Object.getOwnPropertyDescriptor(navigator,"webdriver");
   const proto=Object.getOwnPropertyDescriptor(Navigator.prototype,"webdriver");
@@ -438,9 +442,12 @@ function summary(){
   const warn=sc.filter(i=>i.s==="warn").length;
   const ok=sc.filter(i=>i.s==="ok").length;
   const pts=sc.reduce((a,i)=>a+(i.s==="ok"?1:i.s==="warn"?0.5:0),0);
-  const pct=sc.length?Math.round(pts/sc.length*100):0;
+  const declared=DECLARED||navigator.webdriver===true;
+  const pct=sc.length&&!declared?Math.round(pts/sc.length*100):0;
   let cls,stamp,text;
-  if(bad===0&&warn===0){cls="v-ok";stamp="Humain certifié";text="Aucun signal de bot. Ton entrejambe avait raison, Wallah. Si un site te bloque quand même, c’est probablement ton IP ou ton réseau : clique sur « Vérifier mon IP ».";}
+  if(declared){cls="v-bad";stamp="Robot assumé";text="Pas besoin d’enquête : ton navigateur annonce lui-même qu’il est un robot ou qu’il est piloté par un programme. Le videur apprécie l’honnêteté, mais ça reste non.";}
+  else if(bad===0&&warn===0){cls="v-ok";stamp="Humain certifié";text="Aucun signal de bot. Ton entrejambe avait raison, Wallah. Si un site te bloque quand même, c’est probablement ton IP ou ton réseau : clique sur « Vérifier mon IP ».";}
+  else if(bad===0&&warn<3){cls="v-ok";stamp="Humain";text="Tu passes. "+(warn===1?"Un détail sort":"Deux détails sortent")+" un peu de l’ordinaire, mais ça arrive à plein de vrais humains. C’est dans les cartes « Louche », par simple curiosité.";}
   else if(bad===0){cls="v-warn";stamp="Humain, mais louche";text="Pas de preuve de robot, juste quelques détails qui font lever un sourcil au videur. Ouvre les cartes « Louche » pour voir lesquels.";}
   else if(bad<3){cls="v-bad";stamp="Suspect";text="Ton navigateur porte une fausse moustache. Il y a "+bad+" truc(s) qui crient « bot » : ouvre les cartes rouges, la piste de correction est dedans.";}
   else{cls="v-bad";stamp="Robot déguisé";text="Là, c’est un tableau de bord de clignotants. "+bad+" signaux de bot. Bip boup. Regarde les cartes rouges, il y a sûrement une extension, un VPN ou un mode bizarre derrière.";}
@@ -522,6 +529,7 @@ document.getElementById("chips").addEventListener("click",e=>{
   render();
 });
 
+setTimeout(sched,BEH_WAIT);
 run();
 </script>
 </body>
