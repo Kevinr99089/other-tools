@@ -249,6 +249,13 @@ function gpuMatch(r){
   return["ok","rien de contradictoire"];
 }
 
+function nativeNoise(){
+  let m=UA.match(/SamsungBrowser\/(\d+)/);
+  if(m)return +m[1]>=26?"Samsung Internet":null;
+  m=UA.match(/Version\/(\d+).*Safari\//);
+  return m&&+m[1]>=17&&!/Chrome|Android/.test(UA)?"Safari":null;
+}
+
 const getter=(o,p)=>{const d=Object.getOwnPropertyDescriptor(o,p);return d&&d.get};
 
 function tzOffsetIntl(tz){
@@ -523,8 +530,9 @@ async function run(){
     if(a1===null){
       add("Matériel","Empreinte audio","info","API audio absente","<b>Pourquoi ça compte :</b> la carte son produit un résultat unique par appareil. <b>Piste :</b> rien à faire.");
     }else{
-      const s=a1===0?"warn":(a1!==a2?"warn":"ok");
-      add("Matériel","Empreinte audio",s,a1===0?"silence total":(a1!==a2?"instable (bruit ajouté)":"stable ("+a1.toFixed(4)+")"),"<b>Pourquoi ça compte :</b> le calcul d’un son est légèrement différent d’un appareil à l’autre. Un résultat nul veut dire « pas de pile audio » (serveur), un résultat qui bouge veut dire « bruit ajouté » (anti-pistage). <b>Piste :</b> si un site te bloque, désactive la protection anti-empreinte pour lui.");
+      const noisy=a1!==0&&a1!==a2,by=noisy?nativeNoise():null;
+      const s=by?"info":(a1===0||noisy)?"warn":"ok";
+      add("Matériel","Empreinte audio",s,a1===0?"silence total":by?"brouillée par "+by+", protection d’origine":noisy?"instable (bruit ajouté)":"stable ("+a1.toFixed(4)+")","<b>Pourquoi ça compte :</b> le calcul d’un son est légèrement différent d’un appareil à l’autre, ce qui aide à te reconnaître. Le micro n’est pas utilisé. Un résultat nul veut dire « pas de pile audio » (serveur), un résultat qui bouge veut dire « bruit ajouté » (anti-pistage). Samsung Internet et Safari récents ajoutent ce bruit d’eux-mêmes : c’est normal et ça ne compte pas dans la note. <b>Piste :</b> "+(by?"rien à faire.":"si un site te bloque, désactive la protection anti-empreinte pour lui."));
     }
   }catch(e){
     add("Matériel","Empreinte audio","warn","bloquée","<b>Pourquoi ça compte :</b> un blocage de l’API audio est rare chez un utilisateur lambda. <b>Piste :</b> vérifie tes extensions de confidentialité.");
