@@ -19,6 +19,7 @@ h1{font-size:2rem;line-height:1.1;margin:8px 0 6px;font-weight:800;letter-spacin
 .verdict.v-warn{--c:var(--wa)}
 .verdict.v-bad{--c:var(--ba)}
 .stamp{display:inline-block;color:var(--c);border:3px solid var(--c);border-radius:8px;padding:6px 16px;font-weight:800;font-size:1.3rem;text-transform:uppercase;letter-spacing:.05em;transform:rotate(-3deg);box-shadow:inset 0 0 0 3px var(--card),inset 0 0 0 5px var(--c);margin:4px 0 6px 4px}
+.stamp small{display:block;font-size:.62em;font-weight:600;letter-spacing:.02em;text-transform:none}
 .vd{margin:0;max-width:60ch}
 .face{display:block;width:168px;height:140px;margin:-4px 0 0}
 .verdict.v-syn{--c:var(--in)}
@@ -592,7 +593,7 @@ const LEVELS=[
 ["v-warn","Moustache qui gratte","Un petit quelque chose dépasse. Beaucoup de navigateurs normaux sont dans ce cas, mais un site très strict peut lever un sourcil."],
 ["v-warn","Moustache mal collée","Ça se voit si on regarde de près. Un site méfiant peut te demander de prouver que tu n’es pas un robot."],
 ["v-bad","Moustache tombée dans la soupe","Là, tout le restaurant a vu. Au moins une grosse contradiction, ou un paquet de petites. Attends-toi à des CAPTCHA, voire à des portes fermées."],
-["v-syn","Énorme moustache synthétique","Pas besoin d’enquête : ton navigateur annonce lui-même qu’il est un robot ou qu’il est piloté par un programme. Le videur apprécie l’honnêteté, mais ça reste non."]
+["v-syn","Énorme moustache synthétique","Pas besoin d’enquête : ton navigateur annonce lui-même qu’il est un robot ou qu’il est piloté par un programme. Le videur apprécie l’honnêteté, mais ça reste non.","(mais bien collée)"]
 ];
 let drawn=-1;
 
@@ -607,7 +608,9 @@ function verdict(){
 function summary(){
   const r=verdict(),L=LEVELS[r.lvl];
   document.getElementById("verdict").className="verdict "+L[0];
-  document.getElementById("stamp").textContent=L[1];
+  const st=document.getElementById("stamp");
+  st.textContent=L[1];
+  if(L[3])st.appendChild(el("small","",L[3]));
   document.getElementById("pct").textContent=r.pts+"/100";
   document.getElementById("counts").textContent="de moustache · "+r.ok+" OK · "+r.warn+(r.warn>1?" louches · ":" louche · ")+r.bad+(r.bad>1?" grillés":" grillé");
   document.getElementById("vd").textContent=L[2];
