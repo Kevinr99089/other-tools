@@ -5,5 +5,6 @@ Currently available (tools in French only):
 - Créateur d'affiches
 - Suis-je un bot ?
 - Gestionnaire archive.org
+- Arbo TXT
 
 ##### AI-assisted (by Claude) · Designed and directed by me.
